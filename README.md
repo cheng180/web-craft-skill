@@ -176,6 +176,7 @@ references/install.md           各宿主安装方式
 references/restyle.md           配色/字体/间距的系统化替换
 references/troubleshooting.md   编码、防盗链、MIME、视频、白屏兜底
 references/checklist.md         交付前逐项清单
+references/cases.md             两个真实案例 + 踩坑记录（igloo 3D 首页 / activetheory 脊柱页）
 ```
 
 ## 三条铁律

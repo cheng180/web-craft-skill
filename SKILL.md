@@ -191,3 +191,4 @@ $map = [ordered]@{ "OLD_BRAND" = "NEW"; "old.com" = "new.com" }
 - `references/restyle.md` — 配色/字体/间距的系统化替换方法
 - `references/troubleshooting.md` — 编码、防盗链、MIME、rAF 不跑、SPA、CSS 变量失效
 - `references/checklist.md` — 交付前逐项打勾的完整版清单
+- `references/cases.md` — 两个真实案例：igloo.inc 3D 展厅 → 自有 3D 首页、activetheory.net 脊柱滚动 → 记录页；含镜像漏层、无头验收、双 WebGL 上下文等踩坑与复用清单
