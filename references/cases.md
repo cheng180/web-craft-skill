@@ -41,52 +41,55 @@
 
 ---
 
-## 案例二：activetheory.net「脊柱」→ Fish Vision 记录页 `/records`
+## 案例二：activetheory.net「脊柱」→ Fish Vision 记录页 `/records`（镜像直改）
 
-- 参考站点：`https://www.activetheory.net/`（无授权第三方站点；镜像仅供本地研究，**交付物为自有 CSS 3D 实现**，不复制代码/素材）
-- 交付仓库：`https://github.com/cheng180/fish`，PR #60（已合并）
-- 交付位置：`apps/web/src/pages/RecordsPage.tsx`、`apps/web/src/styles/records.css`
-- 研究产物（不提交仓库）：本地镜像 `D:\deepfish\activetheory-mirror`（88 文件 / 55.5MB）、多滚动位置截图 `D:\deepfish\tmp-shots\activetheory-ref\`、实现规格 `D:\deepfish\tmp-logs\activetheory-spec.md`
+- 参考站点：`https://www.activetheory.net/`（无授权第三方站点）
+- 交付仓库：`https://github.com/cheng180/fish`，PR **#62**（已合并；`apps/web/public/spine/` + `records-bridge.js` + 全屏 iframe 页面）
+- 交付位置：`apps/web/public/spine/**`（220 files / 30.2MB）、`apps/web/src/pages/RecordsPage.tsx`
+- 研究产物（不提交仓库）：本地完整镜像 `D:\deepfish\activetheory-mirror`（88 files / 55.5MB）、多滚动位置截图、实现规格 `D:\deepfish\tmp-logs\activetheory-spec.md`
+- **重要教训**：PR #60 一开始做的是“按研究参数自行实现的 CSS 3D 脊柱”，被用户明确否决：“不要参考他自实现，用镜像之后先做一模一样的然后修改文案”。最终按本 skill 的核心原则（镜像 → 本地启动 → 在镜像代码上定点改）交付为 PR #62。
 
-### 研究出的参考参数
+### 用户最终要求
 
-站点是 WebGL 实现，不是 DOM 滚动：
+1. 镜像 activetheory.net 的 Work/脊柱界面到我们仓库，**先与镜像一致**，再改里面的文案；
+2. 接口只对接一件事：每块屏幕**播放我们一条已分析 overlay 视频**；
+3. 整体调色成雪山蓝白灰色系，**脊柱保留原色彩**；
+4. 不需要原站加载屏/首页 reel，进入后直接从脊柱记录段开始。
 
-- 脊柱：14 块屏幕排成螺旋，半径 R≈3.8，每屏绕 Y −50°，垂直步进 0.84 世界单位；屏幕约 2.0×1.26（≈1.57 宽高比）；
-- 相机：FOV 35°（移动竖屏 55°），目标点取各屏位置、朝外；滚动进度经 `smoothStep(0.06,0.94)` 映射到 13 段，相机在相邻屏之间 lerp/slerp，每帧再插值 0.2；
-- 滚动：Work 段高约 1050vh（10.5 屏高），原生 1:1 wheel、无吸附；
-- 入场：屏幕 scale 0→1，1200ms `easeOutQuint`，延迟 `200 + i*200`ms；UI 在 `0.05<p<0.92` 显示/隐藏；
-- 视频：共用一个隐藏 `<video>`（muted/loop/autoplay/playsinline），只给离相机最近的屏 150ms 去抖切 `src`，300ms 后 500ms `easeOutSine` 淡入；其余屏用封面静帧 + tint；
-- 视觉：黑底 + 青紫雾 + 噪点；40 层玻璃“脊椎柱”（每层 rotY≈22.9°）+ 彩色粒子；屏 = 视频 ×0.7 + 折射 + fresnel 彩边；
-- 文字：烘焙进 1024² 屏幕纹理（交付时改成 HTML overlay，便于响应式与数据绑定）。
+### 镜像直改做法
 
-### 我们怎么“按参数重实现”
+- **裁剪镜像**到 `apps/web/public/spine/`：只保留 Work 段必需的 `app.*.js`、hydra/lib 解码库、UIL、NBArchitekt 字体、`compiled.vs`、`cms/*.json`（模板）、`media/*.jpg` 与补抓的场景贴图；**不复制** preview/reel/music 视频（目录内音视频文件数=0）。
+- `index.html`：`<base href="/spine/">`、改标题、清空 `window.VIDEO_PREVIEWS`、在 app loader 前插入 `records-bridge.js`；删除原站 GTM/canonical/og。
+- `app.*.js` 只打 2 处补丁：点击屏幕从“打开原站项目详情”改为 `postMessage({type:'fish-spine-open-task', jobId})`；`compiled.vs` 只调 2 条 WorkItem 亮度常量让检测框可辨，**脊柱/螺旋/粒子 shader 不动**。
+- `records-bridge.js`（注入层）：
+  - 读 `localStorage['fish.accessToken']` → `GET /api/v1/reports?page=1&pageSize=30` 过滤 `SUCCEEDED` → 逐条 `result-video` 取 blob（4 并发；历史 404 跳过）；
+  - 用镜像 CMS 的真实 project 对象做模板，覆盖 `name/slug/clientName/description/priority/video.url=blob:`，保留 `uiColor/tags` 等原字段——屏内文案是我们内容，脊柱材质颜色还是原站的；
+  - 拦截 `window.fetch` 的 `/cms/*.json` 返回我们的数据、`/assets/video|music/**` 返回空媒体占位，避免 404；
+  - 跳过 loader/首页：读 `.FXScroll` 各页高度，自动定位“第 2 块屏居中”（7 条记录时 workProgress≈0.288，1600×900 scrollTop≈6806），把滚动夹在 0.03–0.972；`Router/state` 兜底 `work`；
+  - 雪山色系：冷蓝白 `#c3d3e2~#f4f9fd` 覆盖层 + 暗角 + 噪点 + 画布轻微提亮，**用 radial mask 让中央脊柱/屏幕保留原材质颜色**，避免整体洗白；
+  - DOM 页头/返回链接/记录数卡片遮挡原站导航与 AI 菜单（WebGL 导航无法 DOM 删除）。
+- React 外层：`/records` 在 `AppLayout` 之外，全屏 iframe + 雪山 loading/失败重试；`postMessage` 三消息（ready/error/open-task），点击屏幕跳 `/tasks/:jobId`。
 
-- 不做 WebGL 引擎复刻，改用 **CSS 3D + DOM**：
-  - sticky 舞台 + `perspective: 1500px`；
-  - 中间 34 段椭圆“脊椎”拼成发光柱，随滚动 `translateY/rotateX`；
-  - 卡片 `delta = index*520 - localScroll`，`translateY(delta*0.62)`、`translateZ(-min(420, |delta|*0.32))`、左右交替 `translateX ±min(340,21vw)`、`rotateY ±26°`、`scale/opacity` 随距离衰减；
-- 视频策略保留“懒加载 + 只拉视野附近”，但改成每张卡独立的 blob（并发小、实现简单）；
-- 移动端 ≤820px 直接退化为纵向卡片列表（不做 3D）；
-- 滚动用原生 window scroll + rAF 节流，不锁滚轮，保留可访问性。
-
-### 踩过的坑
+### 镜像与运行时的坑
 
 | 坑 | 现象 | 修法 |
 |---|---|---|
-| mirror.ps1 首轮漏资源 | 本地镜像 404 / 白屏 | 主 `app.js` 由内联 loader 注入、视频是相对路径无 `/`、CMS 是跨域 JSON（Google Storage 的 `*-dev.json`）；用浏览器 Network 请求清单补抓 |
-| 站点“慢热” | 首屏 20s 内截图不稳定 | 等 ≥25s 再对照截图；用 `scrollTop`/`router` 断言位置 |
-| CDP 连续截图断连 | 一次 15 张后 WebSocket 断开 | 拆成多个会话分批截图 |
-| 无头截图挂起 | 整页重载 + 背景 iframe WebGL + 前景 WebGL 时 `Page.captureScreenshot` 不返回 | 截图时用 SPA 内跳转而非整页刷新；生产浏览器不受影响 |
-| 横竖屏滚动公式不同 | 移动端定位偏差 | 参考站点竖屏页高换档（Work 525vh），实现时移动端直接走列表布局 |
-| 第三方素材边界 | 不能把镜像/截图提交进交付仓库 | 镜像与截图放仓库外；交付只写自有代码，README 注明参考来源 |
+| 首轮镜像漏动态贴图 | 本地镜像里脊柱材质缺图，**脊柱完全不渲染**（只有屏幕） | `assets/images/pbr/*`、`_scenelayout/*` 等 147 个图片是运行时经 shader/资源清单加载的，镜像脚本没抓到；扫描 `app.js`/UIL/`compiled.vs` 里的 `assets/images/**` 引用后从原站补抓，脊柱恢复 |
+| 静态镜像能跑但停在 home | 画面只有屏幕、最近屏不播视频 | 原站 `Router/state` 依赖 FXScroll 的 view-change 事件；直接改 `scrollTop` 不触发 → bridge 补 `AppState.set('Router/state','work')` + 1.8s 兜底校验 |
+| 屏内中文豆腐块 | 标题/客户名缺字形 | NBArchitekt 字体无中文字形 → 屏内用 ASCII（GAOYOUHU/E386…），中文只放注入的 DOM 层 |
+| 全局白色 overlay 洗掉本体颜色 | 脊柱/屏幕也被洗白，失去原色彩 | 改为“中心透明”的 radial mask 覆盖层 + 轻微画布提亮，脊柱与屏幕保持原色 |
+| 无头验收截图挂起/断连 | `Page.captureScreenshot` 不返回、15 张后 CDP 断开 | 截图用 SPA 内跳转而不是整页重载；分批多会话截图；等站点 25s 稳定 |
+| 授权与仓库体积 | 30MB 第三方镜像进仓库 | 用户明确要求镜像直改：只保留运行必需文件、**不提交原站音视频**、README 写明“仅本地学习对照、对外发布需替换素材或取得授权”；体积问题在报告中写明 |
+| base href / 绝对路径 | 资源 404 | 镜像入口 `<base href="/spine/">`；app 里根绝对路径 `/cms/...` 交给 bridge 拦截 |
+| 原站 loader 前 10–15s | 进入先看到原站启动动画 | React 外层用雪山 loading 盖到 bridge ready；原站在 iframe 内继续加载但不影响 |
 
-### 复用清单（面对“滚动脊柱/3D 屏幕墙”类参考时）
+### 复用清单（面对“把这个站镜像下来改成我们的页面”类需求）
 
-1. 先镜像 + 本地起服务 + 多滚动位置截图，确认它是 WebGL 还是 DOM；
-2. 把关键常量写成规格（螺旋参数、滚动公式、缓动、FOV、视频策略），不要凭感觉调；
-3. 优先用 CSS 3D 做交付（DOM 文本/视频可访问、可响应式），只有材质/折射必须才上 Three.js；
-4. 视频/纹理一定懒加载，且只保留视野内少数播放器；
-5. 移动端给一个非 3D 的降级布局；
-6. 验收至少覆盖：首屏、进入、聚焦、离开、移动端、无控制台错误；
-7. 参考来源、镜像路径、不可提交清单写进交付报告/README。
+1. **先镜像、再最小改动**。用户说“镜像下来做成我们页面”，默认就是镜像直改；除非用户明确说“重做一版”，不要自动降级成“按参数自实现”。本案例 PR #60 的教训就是这么来的。
+2. 镜像后先本地起服务 + 多滚动位置截图对照；**看 HTTP 200 不等于跑起来**，必须看 DOM/canvas/网络 4xx。
+3. 镜像漏层优先用“资源引用扫描 + 浏览器 Network”补抓，尤其是运行时才加载的贴图/几何/字体。
+4. WebGL 站的数据注入优先找 CMS/fetch/路由/配置入口，不要急着逆向着色器；本案例只补 1 处点击逻辑 + 2 条亮度常量。
+5. 保留主体原色时，用“带 mask 的分层覆盖”而不是全屏滤镜；整体色系只改覆盖层和 UI。
+6. 屏内字体缺字形时，屏内数据用 ASCII/拉丁，中文放 HTML overlay。
+7. 第三方站点的授权边界按本 skill 第 1 节说明一次并记录风险；用户坚持直改时，控制仓库只保留运行必需文件、不提交音视频，README 写清来源与用途。
+8. 交付验收至少覆盖：首屏、脊柱段多个滚动位置、视频 actually playing、移动端、无致命 4xx、控制台异常清单。
