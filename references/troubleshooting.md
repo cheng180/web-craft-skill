@@ -112,7 +112,78 @@ window.setTimeout(finish, 2600);   // rAF 不推进时也能收场
 - 组件里硬编码了色值，没引用变量
 - 媒体查询里重新定义了同名变量
 
+## iframe / React 外壳
+
+**固定定位的全屏 iframe 在业务布局里变成 1180px 小屏**
+`position: fixed; inset: 0` 仍会被祖先/全局样式里的 `max-width`、`margin: auto`、`padding` 影响。
+典型：React 页面用 `<main class="fish-home">` 包 iframe，全局 `main { max-width:1180px; margin:auto; padding:44px 28px }` 把“全屏”压成内容列。
+
+修法：全屏容器显式重置：
+
+```css
+.fish-home {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+```
+
+验收不要只看截图“像全屏”：量 `.container.getBoundingClientRect()` 和 iframe 的 rect，确认 = viewport。
+
+**React 外层和 iframe 各跑一个 WebGL**
+两个渲染循环会互相抢 GPU、拖慢加载。进入沉浸页时隐藏 App 级背景（`display:none` 或移除），退出恢复；背景 iframe 用 `pointer-events:none`。
+
+**跨 iframe 通信失控**
+固定协议：`ready / error / open-*` 三类消息；父页面只处理消息，不直接操作 iframe 内部 DOM。加 30s 超时兜底和失败重试态。
+
+## WebGL / 叠加层
+
+**页面上有一个按钮，但 DOM 里找不到**
+它可能是 WebGL/canvas 内部绘制的 UI。用 `document.elementsFromPoint(x, y)` 检查命中栈；如果只能命中 `<canvas>`/`#webgl`，就不要试图用 CSS 移动它。
+
+处理优先级：
+1. 确认它是否真的需要移动/自定义；
+2. 如果是原站自带的 close/导航，优先保留原交互；
+3. 被 HTML 导航挡住时，在项目态隐藏冲突的 HTML 层，退出恢复；
+4. 不要凭空注入一个假的 close 按钮替代原设计。
+
+**WebGL 叠加层的元素位置不对**
+世界坐标必须每帧经 `camera.projectionMatrix`/`matrixWorldInverse` 投影，不要写死屏幕坐标。叠加布局要避开模型、箭头、标签和屏幕边缘；空间不够就隐藏，不硬塞。
+
+**多块石头/卡片点一个全部消失**
+不要用全局 `dismissed` 布尔值。用 `Set<index>`/`Map<id, state>` 按对象隔离；进入项目页可整体隐藏，返回后只恢复未被点击的对象。
+
+**粒子/转场“代码在跑但看不见”**
+透明粒子叠在亮色/复杂背景上几乎不可见。优先：
+- 加不透明/半透明渐变过渡层；
+- 深背景用亮粒子、浅背景用深灰粒子；
+- 增大粒子/位移/对比；
+- 在 0.3s/1s/2s 截图验证，而不是只看首尾。
+
+**动画“动了但不明显 / 太快”**
+用户说慢，和用户说看不清，不是同一个问题。同时调：初始 hold（至少 0.4~1s）、方向性位移、粒子颜色/背景对比、淡化开始时间。无法读出的复杂效果，降级成清楚的淡入/色块过渡。
+
+## 原创页面
+
+**页面没有明显错误，但一眼像 AI 做的**
+检查：
+- 是否全屏紫蓝渐变、玻璃卡、每个 section 三张卡；
+- 字体是否只有一个系统默认，层级靠字号硬拉；
+- 间距是否随机 px、没有 4/8 节奏；
+- CTA 是否满屏都是主色；
+- 是否有真实内容/真实截图/具体文案。
+
+修法见 `quality.md`：先写 6 行 brief，再定 tokens 和版式；不要继续加特效。
+
+**用户说“不好看/不明显/太淡”**
+不要解释设计选择，也不要把整页重写。复现用户看到的那一层（背景、对比、层级、作用域、时间点），做最小可见修复，再用截图/尺寸证明。
+
 ## 交付阶段
+
 
 **改了品牌名但漏了残留**
 批量替换后必须反向检查：

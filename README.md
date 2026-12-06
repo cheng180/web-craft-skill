@@ -1,137 +1,158 @@
-# 精美网页制作 skill
+# Web Craft · Better Webpage Skill
 
-> 别再让 AI 从一张白纸开始画页面了。**给它一个链接。**
+> 不是“让 AI 从白纸开始画一个像网站的页面”，而是：**有参考就镜像复刻改造；没有参考就按设计流程做出有叙事、有层级、能用的网页。**
 
-`web-craft-skill` · 一个把现成网站整套搬到本地、再按你的意思改的 skill。
+`web-craft-skill` 是仓库名/调用名；这次升级后的定位是 **Better Webpage**。  
+名称保持不变，因为项目内已有 10+ 处文档、SERVING、安装路径和 GitHub 引用依赖 `web-craft-skill`；改名会破坏安装与调用。**能力升级，不做不兼容改名。**
 
 ---
 
-## 先说清楚现在的问题
+## 它解决什么问题
 
-现在的"AI 生成网站"skill，流程几乎都一样：你描述需求 → 它从空白文件开始写。
+大多数“AI 生成网站”的流程是：描述需求 → 从空白文件开始写。结果通常很统一：
 
-结果也很统一：
-
-- 配色像 Bootstrap 默认值，或者满屏渐变紫
-- 间距全靠猜，没有排版节奏
-- 动效只会 `fade-in` 和 `hover: scale(1.05)`
+- 配色像默认组件库，或者满屏紫蓝渐变
+- 间距靠猜，没有排版节奏
+- 动效只有 `fade-in` 和 `hover: scale(1.05)`
 - 字体是系统默认，层级靠字号硬拉
+- loading/empty/error 全没做，只有 happy path
 - 一眼看过去就知道：**这是 AI 做的**
 
-行业里管这个叫「AI 味」。它不是你提示词写得不好，而是——
-**你想要的那些细节，本来就是设计师调了几十遍的结果。**
-滚动视差的速度、卡片 hover 倾斜的角度、缓动曲线的回弹感、留白的呼吸感……
-让模型从零"想象"出来，它做不到；让它**在现成代码上改**，它做得到。
+这个 skill 有两条路线：
 
-## 所以这个 skill 只做一件事
+| 路线 | 适合 | 做法 |
+|---|---|---|
+| **A. 镜像改造** | 用户给了网站，说“照这个做/扒下来改/在它代码上改别重写” | 镜像 → 本地启动对照 → 在镜像代码上定点改；保留原作的滚动、动效、排版、节奏 |
+| **B. 原创设计** | 没有可用的参考站，或需要重做成自有产品 | brief → 设计 tokens → 页面骨架 → 状态/动效 → 真实浏览器验收 |
 
-**把你觉得好看的那个网站，整个搬到本地，然后在你指定的地方改。**
+混合场景（有参考但需要重做）按参考站的**设计参数**写规格，在自有代码里重实现；不要把别人源码改名发布。
 
-你只要给我一个链接：
+---
 
-```
-https://你喜欢的那个网站
-```
+## 五条铁律
 
-剩下的事：
-
-1. 把它的 HTML / CSS / JS / 图片 / **视频音频字幕** / 字体 / 接口数据 全部抓到本地
-2. 启动起来给你看，和原站并排对照
-3. 按你的要求改——品牌名、文案、配图、配色、栏目结构
-4. 部署前跑一遍验收，无 404、无白屏、手机端不塌
-
-**视觉底子是别人做好的，你只是换成自己的东西。** 这就是"精美"的来源。
+1. **不重写授权镜像。** 用户说“照这个做、在它代码上改”，默认就是镜像直改；没明确说“重做一版”就不要另起一套。
+2. **不魔改。** 用户没提的部分一个字节都不动；改色只动 token，改文案只动对应节点。
+3. **不把“差不多”当完成。** 像不像看真实浏览器截图，不看代码自我感觉。
+4. **可见才算验收。** 真实视口 1440/768/390，截图 + rect + console/network；动效必须在多个时间点可读。
+5. **用户反馈就是需求。** “不明显/太淡/不好看/挡住了/怎么没了”先改可见结果；复杂效果读不出来时，降级成简单清楚的过渡。
 
 ---
 
 ## 它抓什么
 
-大多数同类工具只抓第一层，所以经常出现"这网站明明有图，抓下来一片空白"。
-这里把资源分成六层，全部覆盖：
+大多数同类工具只抓第一层，所以经常出现“这网站明明有图，抓下来一片空白”。这里覆盖六层：
 
 | 层 | 内容 | 漏了会怎样 |
 |---|---|---|
-| 1 | 入口 HTML、`<link>`、`<script>`、`<img>`、`srcset` | 缺样式、缺交互 |
+| 1 | 入口 HTML、`<link>`、`<script>`、`<img>`、`srcset`、`poster` | 缺样式、缺交互 |
 | 2 | CSS 里的 `url()`、`@import`、`@font-face` | 缺字体、缺背景图 |
 | 3 | **媒体层**：`<video>`、`<audio>`、`<source>`、`<track>`、`.mp4/.webm/.m3u8/.mp3/.vtt` | 视频区黑屏 |
 | 4 | **JS 里的 `fetch('/api/...')`** | 列表、画廊、文章全空 |
-| 5 | API 返回的 `/uploads/` 图片与视频 | 有卡片没图 |
-| 6 | 内联 JSON（Next.js `__NEXT_DATA__` 之类）里的媒体地址 | 首屏视频加载不出 |
+| 5 | API 返回的 `/uploads/`、`/media/`、`/assets/images/` | 有卡片没图、3D 材质缺贴图 |
+| 6 | 内联 JSON（Next.js `__NEXT_DATA__` 等）、shader/UIL 资源清单里的媒体地址 | 首屏视频/场景材质加载不出 |
 
-关于视频：
+关于视频/运行时资源：
 
-- `.mp4/.webm` 等直接下载，超过 `-MaxMediaMB`（默认 200MB）的会跳过并列进 `_skipped-media.txt`，不会闷头把几个 G 拉下来
-- `.m3u8/.mpd` 是流媒体索引，能抓到播放列表但拿不到分片（`.ts/.m4s`），会明确提示你
-- `.vtt/.srt` 字幕、`poster` 封面一起抓
-- 运行时由 JS 拼接出来的视频地址抓不到（比如带签名的 CDN 链接），这种情况会在结尾提示
+- `.mp4/.webm` 直接下载，超过 `-MaxMediaMB`（默认 200MB）跳过并列进 `_skipped-media.txt`；
+- `.m3u8/.mpd` 只能拿到索引，分片 `.ts/.m4s` 抓不到，脚本会明确提示；
+- `.vtt/.srt` 字幕、`poster` 封面一起抓；
+- WebGL/CMS 站点要额外扫 `app.js`、UIL、shader 里的 `assets/images/**`；运行时贴图漏抓的典型现象是“页面有 DOM，但 3D 主体不渲染”。
 
-## 实测一次给你看
+---
 
-拿 `https://agentscope.io/` 当靶子跑一遍（一个带背景视频的官方站点）：
+## 两条工作流
 
-```
-== 2/6 抓静态资源与媒体
-  静态 11 / 媒体 5 / 失败 0 / 外域跳过 0 / 超大跳过 0
-== 5/6 重写引用（把外链指向本地副本）
-  重写 1 个文件，替换 5 处外链
+### A. 镜像改造
 
-完成：HTML 1 / 静态 11 / API 0 / 图片 0 / 媒体 5 / 失败 0 / 共 26.7 MB
+```text
+来源判定 → 六层镜像 → 本地 serve + verify → 多滚动位置对照
+→ 映射表换文案 → 定点改样式/结构 → 真实浏览器验收
 ```
 
-抓到了什么：
+关键规则：
 
-- 11 个资源：主 CSS（44.6 KB）、5 个 JS、logo、6 MB 的生态图 SVG、**3 个字体（89 KB）**
-- **5 个视频**（合计 20.6 MB）——它们放在 `cloud.video.taobao.com`，跟主站不同域，
-  按"同域"规则会被整批漏掉；脚本允许媒体跨域，落到 `_ext/<host>/` 下
-- `video.js` 里写死的 CDN 绝对地址被批量替换成 `/_ext/cloud.video.taobao.com/vod/...`，
-  所以离线打开照样能播，不再回源
-- 3 个字体在 `assets/fonts/` —— 注意 CSS 里写的是 `url('../fonts/x.woff2')`，
-  **相对 CSS 文件自身解析**，不是站点根。按站点根解析会得到一个干净的 404，
-  很容易误判成"源站就没部署字体"
+- 先建 git 基线，任何改动都能 `git diff` 说清；
+- 只读命中的 20~40 行窗口，不整文件加载；
+- 批量替换后必须反向检查 0 残留；
+- vendor 压缩 JS/shader 只做最小补丁，不重写；
+- 用户没要求的部分一个都不改。
 
-启动后验证：DOM 177 KB、33 张图、49 个卡片块，`verify.ps1` 通过；
-视频以 `video/mp4` 返回，渲染后的 `<video>` 的 `src` 指向本地路径并自动播放。
+### B. 原创设计
 
-## 本地启动对照
-
-```bash
-python scripts/serve.py --root ./mirror --port 5174
+```text
+6 行 brief → 2~3 个参考（只学参数）→ tokens（字体/色彩/间距/动效）
+→ 1440 骨架 → 768/390 → 状态补齐 → 动效 → 性能/可访问性 → 验收
 ```
 
-比 `python -m http.server` 多三件事：补 `.webp/.avif/.mjs/.woff2` 的 MIME、
-把无扩展名的 `/api/xxx` 当 JSON 返回、可选 SPA fallback。
+先回答：
 
-镜像站和你的站两个端口一起开着，**并排看**，哪里不像当场说，我当场改。
+```text
+目标用户：
+一句话主张：
+希望用户看完做什么：
+情绪/气质：
+可用素材：
+不可接受：
+```
+
+然后定字体阶梯、1 个强调色 + 带色相中性色、4/8 间距、1~2 种圆角/阴影、统一 easing。**不要从组件库开始堆页面。**
+
+更细的视觉、动效、3D、性能、A11y 规则见 **[references/quality.md](references/quality.md)**。
+
+---
+
+## 案例库（含记录脊柱、雪山首页等）
+
+完整案例、参数、踩坑和复用清单见 **[references/cases.md](references/cases.md)**。
+
+| 案例 | 来源/路线 | 最值得学 |
+|---|---|---|
+| **雪山 3D 首页** | igloo.inc 参考 → 镜像研究 + 参数重实现/有限改造 | 保留滚动叙事；vendor bundle 边界；3D 背景 iframe；单 WebGL 实例 |
+| **记录脊柱 `/records`** | activetheory.net → 镜像直改 | 先一模一样再改；运行时贴图补抓；bridge/postMessage；mask 保留主体原色 |
+| **分析等待页** | 原创（参考等待界面） | 状态机、可信进度、3D 背景不抢内容、worker 自动启动 |
+| **首页石头引导** | 自有 3D + DOM/canvas 叠加 | 投影定位、避让、按对象状态、WebGL close 遮挡、iframe 全屏重置 |
+| **三击鱼粒子转场** | 自有模型点云 | 透明背景不可见→不透明层；对比度/方向/时间点验收；效果读不出就降级 |
+
+真实教训里最重要的几条：
+
+- 首版“按研究参数自行实现的 CSS 3D 脊柱”被用户否决：**用户说镜像，就镜像直改**；
+- 透明灰粒子叠在亮背景上 = 用户看不见；必须换不透明过渡层/加深对比；
+- WebGL 里的 close 不是 DOM；挡住时优先隐藏冲突 HTML 导航，不要伪造 close；
+- iframe 全屏被全局 `main { max-width:1180px }` 压成小屏：固定定位也要重置 max-width/margin/padding；
+- 点击一块石头两块引导都消失：状态要按对象 id 隔离，不要全局 bool；
+- 动效只看首尾帧会做出“用户根本看不到”的动画：0.3s/1s/2s 都截图。
 
 ---
 
 ## 用法
 
-装好之后，正常说话就行：
-
-```
+```text
 照着 https://example.com 做一个，把品牌换成我的，配色改成深色
 ```
 
-```
+```text
 把这个站扒下来，文字和图片换成我的，其他都不要动
 ```
 
-```
+```text
 在它的代码上改，别重写。就改文案
 ```
 
-触发词：**照这个网站做一个 / 把这个站弄下来改 / 要这个前端模板别凭空生成 /
-在它的代码上改别重写 / 改一下这个站的颜色**。
+```text
+做一个鱼场数据产品的落地页，不要 AI 味；参考这几个站的排版气质
+```
+
+触发词：**照这个网站做一个 / 把这个站弄下来改 / 要这个前端模板别凭空生成 / 在它的代码上改别重写 / 改一下这个站的颜色 / 做一个好看的落地页/作品集/展示页**。
+
+---
 
 ## 安装
 
-Skill 就是一个目录：`<skills 根>/web-craft-skill/SKILL.md`。
+Skill 就是一个目录：`<skills 根>/web-craft-skill/SKILL.md`。  
 目录名必须和 `name:` 字段一致，往 skills 目录里丢一个裸 `.md` 是无效的。
 
 ### 最快：让 agent 自己装
-
-把仓库地址丢给它：
 
 ```text
 请把这个 skill 安装到本机：https://github.com/cheng180/web-craft-skill
@@ -153,54 +174,42 @@ powershell -File scripts/install.ps1 -Link            # 符号链接，git pull 
 ### 手动
 
 ```bash
-git clone https://github.com/cheng180/web-craft-skill.git /tmp/stm
-cp -r /tmp/stm ~/.claude/skills/web-craft-skill          # Claude Code
-cp -r /tmp/stm ~/.agents/skills/web-craft-skill          # Agent Skills 通用
-cp -r /tmp/stm ~/.codex/skills/web-craft-skill           # Codex
+git clone https://github.com/cheng180/web-craft-skill.git /tmp/wcs
+cp -r /tmp/wcs ~/.claude/skills/web-craft-skill          # Claude Code
+cp -r /tmp/wcs ~/.agents/skills/web-craft-skill          # Agent Skills 通用
+cp -r /tmp/wcs ~/.codex/skills/web-craft-skill           # Codex
 ```
 
-各宿主路径差异、Codex `$skill-installer`、marketplace 发布、验证与排错：
-见 **[references/install.md](references/install.md)**。
+各宿主路径差异、Codex `$skill-installer`、marketplace 发布、验证与排错：见 **[references/install.md](references/install.md)**。
 
 ---
 
 ## 目录
 
-```
-SKILL.md                        主流程（精简，细节按需加载）
+```text
+SKILL.md                        主流程（镜像 + 原创双路线 + 铁律/验收）
 scripts/mirror.ps1              六层资源抓取（含视频/音频/字幕）
 scripts/serve.py                带 MIME 修正的静态服务器
 scripts/verify.ps1              无头浏览器渲染验证（不只看 HTTP 200）
 scripts/install.ps1             一键装到 claude / codex / agents / reasonix
+references/quality.md           更好的网页：叙事/层级/排版/动效/3D/性能/A11y
+references/cases.md             5 个真实案例 + 踩坑 + 复用清单
 references/install.md           各宿主安装方式
 references/restyle.md           配色/字体/间距的系统化替换
-references/troubleshooting.md   编码、防盗链、MIME、视频、白屏兜底
+references/troubleshooting.md   抓取/iframe/WebGL/粒子/原创页面的坑
 references/checklist.md         交付前逐项清单
-references/cases.md             两个真实案例 + 踩坑记录（igloo 3D 首页 / activetheory 脊柱页）
 ```
 
-## 三条铁律
-
-写进 SKILL.md 最前面，防止模型自作主张：
-
-1. **不重写** — 在镜像代码上编辑。用户没要求"重做一版"就绝不另起一份
-2. **不魔改** — 用户没提的部分一个字节都不动，没有"顺手优化"
-3. **不反复纠缠** — 来源判定做一次，之后一路做到底，不每一步回来问
-
-## 适用范围
-
-这个 skill 面向**你有权作为基座使用的前端**：
+## 适用范围与边界
 
 | 来源 | 处理 |
 |---|---|
 | 自己的站、自己的旧版本 | 全流程 |
 | 客户/团队授权的交付 | 全流程 |
 | 有开源许可的模板、主题、UI kit | 全流程，保留原 LICENSE |
-| 无授权的第三方站点 | 镜像作本地对照；交付按它的设计参数（色板、tokens、间距、缓动、组件结构）实现 |
+| 无授权的第三方站点 | 镜像只作本地对照；交付按设计参数重实现，记录来源/风险 |
 
-最后一行是刻意留的：**学别人的设计、还原它的视觉，是正常工作流；
-把别人的整站源码改成自己的名字发布，不是。** skill 会在第一步判定来源并记一行结论，
-之后不再讨论，直接进入执行。
+**学别人的设计、还原它的视觉，是正常工作流；把别人的整站源码改名发布，不是。**
 
 ## License
 
