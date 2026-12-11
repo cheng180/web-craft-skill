@@ -10,6 +10,7 @@
 | 3 | 分析等待页（暗色雪山 + 3D 鱼 + 进度） | 原创/参考 tripo3D 的等待界面 | `AnalysisPage` + `FishSwimCanvas` | 状态机、进度可信、3D 背景不抢内容 |
 | 4 | 首页石头引导 / 叠加层 | 自有 3D 场景 + DOM/canvas overlay | `home-hints.js` + 下载素材 | 投影定位、避让、按对象状态、WebGL/DOM 层级 |
 | 5 | 三击鱼粒子转场打磨 | 自有 WebGL + 模型点云 | `fish-swarm.js` | 可见性/对比度/方向/时间点验收 |
+| 6 | BMF 海洋首页（The Sea We Breathe 镜像） | 第三方参考 → 镜像直改 + React 路由边界 | `apps/web/public/the-sea-we-breathe/**` + `SceneBackground` | 原站 WebGL 保留、软导航边界、loader/转场坑 |
 
 ---
 
@@ -209,6 +210,86 @@
 - 不要让粒子飞得太快：至少给用户 0.5s 看清初始形态，1s 左右看到方向，1.5s 后离场；
 - 动画验收必须多时间点截图，不能只看初始和结束。
 
+---
+
+## 案例六：BMF《The Sea We Breathe》镜像 → Fish Vision 海洋首页
+
+- 来源：第三方参考站（Blue Marine Foundation 的海洋活动页）；本地镜像只作对照/学习，不发布为 BMF 产品，也不再分发其素材。
+- 交付：`fish` 前端 `apps/web/public/the-sea-we-breathe/**` + React 业务页（`/login`、`/farms`、`/upload`、`/reports`）。
+- 目标：不重画 BMF 的海洋 WebGL，保留原站的滚动/水景/转场，把入口改造成 Fish Vision 的三条业务路线。
+
+### 用户真实要求
+
+1. 首页必须像 BMF 海洋页，不要重写一套；
+2. `Dive In` 之后的海洋通道/下沉转场尽量保留；
+3. 三条 journey 改成「养殖场档案 / 处理分析系统 / 报告记录」；
+4. 卡片转场后先登录/注册，再进对应模块；
+5. 登录与业务页背景继续用 BMF 动态场景；
+6. 旧版前端、后端不能删，要单独归档。
+
+### 分步骤
+
+1. **先全量镜像，不先改。**
+   - HTML、CSS、`theme.js`/`vendor.js`、字体、音频、Draco/Basis 解码器、GLB/KTX2/EXR、`wp-content` 下的运行时资源全部落地。
+   - 只抓 HTML 一定会出现「有 DOM、3D 主体不渲染」；WebGL 站的贴图/模型路径通常在 JS/shader/资源清单里。
+2. **本地起服务，建立基线。**
+   - 用能正确处理 `.mjs/.woff2/.ktx2/.webp` MIME 的静态服务器，不要 `python -m http.server`。
+   - 验收不是 HTTP 200：看 DOM 长度、canvas 尺寸、Console 异常、Network 4xx；多个滚动位置/交互状态各截一张。
+   - 首页、journeys、三个 journey 场景页分别保存基线截图。
+3. **判定集成边界。**
+   - 哪些页面继续是 BMF 静态镜像（首页、journeys、场景页）；
+   - 哪些页面是我们自己的 React/TS 业务（登录、注册、工作台、养殖场、报告、记录）。
+   - 边界写进设计文档；不要让 React 去重写 WebGL，也不要把整个旧站 iframe 塞进业务页。
+4. **路由接线。**
+   - Vite 的 `serve3dHome()` 直接返回 BMF 首页/路线页/场景页；React 只接管 `/login`、`/farms` 等业务路由。
+   - 静态镜像内部用绝对路径 `/the-sea-we-breathe/...`，避免相对路径在深层路由下 404。
+5. **品牌与文案最小替换。**
+   - 只改 Logo、标题、narration、按钮文案；第三方 CSS/JS 不动。
+   - 去掉 Google Fonts/jQuery 等外链，否则本地 loader 会卡在 `LOADING EXPERIENCE`。
+   - 需要 Fish Vision 品牌时，用 DOM 替换/覆盖层，不要重写原站 header 结构。
+6. **三条路线映射。**
+   - 保留 BMF 的三张 journey 卡和 `journeysToJourney` 转场；
+   - 只在卡片的 `href` 上加 `?scene=1&section=1&next=/login?next=<模块>`；
+   - 卡片标题/说明按业务改，但不要改 BMF 依赖的 class（`js-ui-*`、`js-journey-title`、`js-enter-journey-btn`）。
+7. **登录/注册接线。**
+   - 场景页用一个常驻在 head 的 `fv-next-watch` 读 `next`，在转场约 4.8s 后跳 `/login?next=...`；Highway 软导航不会执行新页面 inline script，watcher 必须放在会一直存活的页面里。
+   - 登录/注册读取 `next`，成功后进模块；带 `next` 从路线进入时，即使已有 token 也强制显示登录卡片（否则会被自动回跳跳过）。
+8. **背景与转场。**
+   - 业务页用 `SceneBackground` 同源 iframe 加载 BMF journey `?section=1`，按模块分配 BCH/SF/MPA 场景；
+   - 隐藏原站 header/HUD/loader；首次真实点击把用户手势转给 iframe，满足 WebGL/音频的用户手势要求；
+   - 不要父页面滚动背景 iframe，也不要在场景启动后无限重复点 Enter；
+   - 模块切换复用统一 2.4s + 260ms 的 `runWarp`，所有页面走同一节奏；
+   - 登录页 BMF 启动慢时用 canvas 海浪占位，`fish-bg-ready` 后淡出，10s 兜底，不要在整页跳转后试图延续上一个 document 的一次性转场。
+9. **旧版归档。**
+   - 旧 igloo 前端保留在 `/home.html`，另建 `legacy/old-frontend/` 和 `legacy/old-backend/` 快照；
+   - 打 tag（如 `v1-igloo`）保留完整可回滚版本；
+   - 旧版启动方式写进 README，不参与当前构建。
+10. **GitHub 语言统计与仓库卫生。**
+    - BMF 镜像、assets、models、旧版目录用 `.gitattributes` 的 `linguist-vendored` 标记，避免 HTML/JS 淹没 TypeScript 统计；
+    - 镜像只提交运行必需文件，不提交大视频/权重；
+    - 截图工具产生的 Chrome profile 用完即删，不要堆在工作区。
+
+### 这次踩的坑（最重要）
+
+- **BMF 的 Highway 软导航不会执行新页面里的 inline script。** 所以 `?next=` 跳转、菜单 loader 自动 enter、卡片 reveal 这类逻辑要么放在常驻 head 脚本里，要么交给父页面；放在新页面 body 的脚本在软导航后不会跑。
+- **BMF 的 site loader 需要一次 Enter。** 直接打开 journeys 页不点 `.js-enter-site` 会一直停在 loading；转场结束后也可能停在 loader。菜单页需要 auto-enter（首页的 Let's Begin 不要自动点）。
+- **`homeToJourneys` 不只是 CSS 动画。** `La.out` 会把 `JourneyMenu.cameraYOffset` 25→0，`La.in` 等 `AssetLoader.loaded`；镜像里 JourneyMenu 的 CSS3D UI 没绑定好时，GSAP 会抛 `Cannot read properties of undefined (reading 'opacity')`，camera 停在 25，菜单卡片永远在镜头外，只剩蓝海。
+  - 正确做法是补齐 JourneyMenu 初始化/资源预加载；
+  - 补不齐就回退普通跳转，**不要用强制 reload 掩盖**——那只是把 bug 换成闪一下。
+- **跨 document 无法延续一次性 WebGL 转场。** 从 BMF 首页跳 React `/login` 会销毁 BMF document；登录页自己的 iframe 必须从零启动，所以会出现「先渐变、后粒子」。要么把登录/业务放进 BMF iframe（架构级改动），要么承认分离并用 canvas 占位/一次性重播。
+- **旧站顶栏可能在软导航后残留。** BMF 换页只换 main，header 是全局的；Fish Vision 品牌/隐藏导航要用全局 CSS 处理，不要只写在某一页 head 里。
+- **缓存会骗人。** 改了静态 HTML 后如果还是旧页面，先 Ctrl+F5 / 加 `?v=`，再查是否进了 `/home.html` legacy。
+- **不要碰原站依赖的 class。** 给卡片加 `<p>`/改结构可能让 CSS3D/GSAP 的目标失效；文案/链接尽量只改文本和 href，结构保持原样。
+
+### 验收清单
+
+1. 首页能进入，水景/滚动正常，`Dive In` 的最终行为明确（下潜或普通跳转二选一，不半坏）。
+2. 三条路线卡片能进，转场后到 `/login?next=模块`。
+3. 登录/注册成功后进对应模块，不会因已有 token 跳过登录。
+4. 登录页和业务页背景能出画；加载慢时有可接受的占位，不是纯蓝卡死。
+5. 返回首页落到 BMF 首页，不落旧 `LandingPage`。
+6. 旧版 `/home.html` 和 `legacy/` 仍可访问，tag 可回滚。
+7. Console 无红色异常；关键页面 1440/768/390 截图；GitHub 语言统计以 TypeScript 为主。
 ---
 
 ## 跨案例规则（最值得记住的 12 条）
